@@ -23,6 +23,16 @@ All credit for the original mod goes to MonkeOnYT. Please don't report CameraLit
 
 The camera modes and their BoneMenu settings are all still there.
 
+Performance: about 66-82 fps while recording with shadows on in our Quest 3 test.
+
+## Contributors
+
+- [MonkeOnYT](https://github.com/MonkeOnYT-glitch): created the original [QuestShade](https://github.com/MonkeOnYT-glitch/QuestShade)
+- [d3adlight](https://github.com/d3adlight): CameraLite project lead, Quest 3 testing and releases
+- Claude (Anthropic's AI model): wrote the camera optimizations with d3adlight
+
+CameraLite is unofficial. MonkeOnYT is credited for the original mod and isn't involved in this version.
+
 ## About QuestShade
 
 ReShade for BONELAB on Quest, plus a camera you can grab and film with.
