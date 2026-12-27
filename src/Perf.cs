@@ -16,7 +16,7 @@ namespace QuestShade
         private static float _back = 5f, _backAt = -999f; // a step back up that didn't last: wait twice as long before the next try, or things keep switching on and off
         public static void OnSceneLoaded() { _ignoreUntil = Time.unscaledTime + 20f; _ema = -1f; _overFor = _underFor = 0f; _wait = 12f; _back = 5f; }
         // How many times too slow before the next step (on 90 Hz: under 56, 43, 30 and 22 fps). It used to wait until 41 fps to do anything.
-        // 1: crisp, smaller shadow maps, slower camera screen. 2: no wet floors, no glow and blur on the camera's screen. 3: no real lights. 4: no bloom in videos.
+        // 1: crisp, smaller shadow maps, slower camera screen. 2: no wet floors, no glow and blur on the camera's screen, videos at 30 fps. 3: no real lights. 4: no bloom in videos.
         private static readonly float[] Trip = { 1.6f, 2.1f, 3f, 4f };
         private static readonly float[] Hold = { 3f, 3f, 4f, 6f };
 
@@ -56,5 +56,7 @@ namespace QuestShade
         public static bool Late(float dt) => Dynamic && dt > _target * 1.5f;
         public static bool PreviewExtras => Level < 2;
         public static bool RecordingExtras => Level < 4;
+        // The game can't keep up with a 60 fps video any more: every frame would draw the level twice, which slows the game down further.
+        public static bool RecordingSlower => Level >= 2;
     }
 }

@@ -19,11 +19,19 @@ All credit for the original mod goes to MonkeOnYT. Please don't report CameraLit
 - **Glow and blur switch off sooner** on the camera screen when the game struggles
 - **Reused textures and buffers:** the camera screen's effects keep one set of textures instead of asking for about a dozen each time, and photos and overlay text reuse their buffers
 - **Capped camera screen size:** 1280x720 at most, 512x288 by default. Photos are still 1080p
+- **Videos ease off too:** when the game falls far behind (under about 57 fps at 120 Hz), a 60 fps video goes on at 30 fps until it ends. Turn off dynamic performance to keep 60
 - **Recording is opt-in:** videos and livestreams are off until you switch on Camera > Allow recording + streaming
 
 The camera modes and their BoneMenu settings are all still there.
 
-Performance: about 66-82 fps while recording with shadows on in our Quest 3 test.
+### Performance
+
+Recording draws the level a second time, so **heavier maps make the framerate drop more while you record**. Measured on one Quest 3 at 120 Hz, with 60 fps videos, before videos could ease off to 30:
+
+- Void G114, shadows on: about 57-82 fps while recording
+- A much heavier map: about 29-44 fps while recording, about 70 fps without the camera
+
+If it drops too much, set Camera > Camera settings > Video fps to 30.
 
 ## Contributors
 
