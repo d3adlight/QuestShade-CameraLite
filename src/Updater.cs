@@ -3,227 +3,158 @@ using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using UnityEngine.Networking;
 
-#if THUNDERSTORE
 namespace QuestShade
 {
+    // CameraLite's own updates. It looks once when the game starts (CheckLiteUpdates = false: never by itself) and only says that there is
+    // something new. Nothing is downloaded until somebody presses Update, and going back to an older version is always possible.
     internal static class Updater
     {
-        public static string Notice;
-        public static void Begin(string currentVersion) { }
-        public static bool WentBack(string currentVersion) => false;
-        public static void Tick() { }
-    }
-}
-#else
-namespace QuestShade
-{
-    internal static class Updater
-    {
-        private const string Repo = "MonkeOnYT-glitch/QuestShade";
-        private const string Api = "https://api.github.com/repos/" + Repo + "/releases/latest";
-        private const string AssetName = "QuestShade.dll";
-        private const string DllName = "QuestShade.dll";
-        private const string PluginAsset = "QuestShadeUpdater.dll";
-        private static string _pluginUrl, _pluginDigest;
+        private const string Repo = "d3adlight/QuestShade-CameraLite", Asset = "QuestShade.dll", AsmName = "QuestShade";
+        private const string Api = "https://api.github.com/repos/" + Repo + "/releases/latest", Files = "https://github.com/" + Repo + "/releases/download/";
+        private enum At { Idle, Asking, Found, Getting, Saving, Done }
 
         public static string Notice;
+        public static Action<string> Row;   // the text of the row in the menu
+        public static Func<bool> Busy;      // recording or live: saving 22 MB would make the picture hang
+        public static string Target;        // the DLL that is running now
 
-        private static UnityWebRequest _req;
-        private static int _stage;
-        private static string _current, _tag, _digest, _target;
-        private static float _startAt = -1f;
+        private static At _at; private static UnityWebRequest _req; private static Task _save;
+        private static float _startAt = -1f; private static bool _pressed;
+        private static string _tag, _url, _sum;
 
-        // ---------- no going back to older versions ----------
-        // The newest version that ran here is written down. If an older one is put in after that, the newest is fetched again, also with
-        // auto-update off. The boot-time updater does the same before the game starts, whatever old version is in the Mods folder.
-        // Only a version that ran for a minute counts: one that closes the game right away never locks anybody in.
-        private static string NewestFile => Path.Combine(Config.Root, "newest.txt");
-        private static bool _noted, _back;
-
-        public static bool WentBack(string currentVersion)
+        public static string RowText => _at switch
         {
-            try { return _back = File.Exists(NewestFile) && TryVersion(File.ReadAllText(NewestFile), out var newest) && TryVersion(currentVersion, out var current) && current < newest; }
-            catch { return false; }
-        }
-        private static void Note()
-        {
-            _noted = true;
-            try { if (!_back) { string now = Mod.BuildVersion; if (!File.Exists(NewestFile) || File.ReadAllText(NewestFile).Trim() != now) File.WriteAllText(NewestFile, now); } }
-            catch (Exception e) { Mod.Log.Warning("Updates: couldn't note the version: " + e.Message); }
-        }
+            At.Asking => "Looking for updates...",
+            At.Found => "Update to " + _tag,
+            At.Getting => "Downloading " + _tag + "...",
+            At.Saving => "Installing " + _tag + "...",
+            At.Done => "Updated: restart BONELAB",
+            _ => "Check for updates (" + BuildInfo.Full + ")"
+        };
 
-        public static void Begin(string currentVersion)
+        public static void Begin() => _startAt = UnityEngine.Time.realtimeSinceStartup + 15f;
+
+        // The row in the menu: looks first, a second press gets it.
+        public static void Press()
         {
-            _current = currentVersion;
-            _startAt = UnityEngine.Time.realtimeSinceStartup + 15f;
+            _startAt = -1f;
+            if (_at == At.Done) { Notice = "The update is in. Restart BONELAB to use it"; return; }
+            if (_at == At.Idle) { _pressed = true; Ask(); return; }
+            if (_at != At.Found) return;
+            if (Busy != null && Busy()) { Notice = "Stop recording first, then update"; return; }
+            _pressed = true; Go(At.Getting); Send(_url, 300);
         }
 
         public static void Tick()
         {
-            if (!_noted && UnityEngine.Time.realtimeSinceStartup > 60f) Note();
-            if (_stage == 3 || _startAt < 0f) return;
+            if (_startAt > 0f && UnityEngine.Time.realtimeSinceStartup > _startAt) { _startAt = -1f; if (_at == At.Idle) Ask(); }
             try
             {
-                if (_stage == 0)
+                if (_at == At.Saving)
                 {
-                    if (UnityEngine.Time.realtimeSinceStartup < _startAt) return;
-                    _target = Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, DllName);
-                    if (!File.Exists(_target)) { Mod.Log.Msg("Updates: QuestShade.dll isn't in the Mods folder, not updating"); _stage = 3; return; }
-                    _req = Get(Api);
-                    _req.SetRequestHeader("Accept", "application/vnd.github+json");
-                    _req.SendWebRequest();
-                    _stage = 1;
+                    if (_save == null || !_save.IsCompleted) return;
+                    var s = _save; _save = null;
+                    if (s.IsFaulted) throw s.Exception.GetBaseException();
+                    Go(At.Done);
+                    Mod.Log.Msg($"Updates: {_tag} installed, it loads next time you start the game. The version before it is in UserData/QuestShade/Backup");
+                    Notice = $"CameraLite {_tag} is in. Restart BONELAB to use it";
                     return;
                 }
                 if (_req == null || !_req.isDone) return;
-                if (_req.result != UnityWebRequest.Result.Success) throw new Exception($"{_req.error} ({_req.responseCode})");
-
-                if (_stage == 1)
+                if (_req.result != UnityWebRequest.Result.Success) throw new Exception(_req.responseCode == 0 ? "no internet" : "GitHub answered " + _req.responseCode);
+                if (_at == At.Asking)
                 {
-                    string url = ReadRelease(_req.downloadHandler.text);
-                    Done();
-                    if (url == null) { if (!StartPlugin()) _stage = 3; return; }
-                    Mod.Log.Msg($"Updates: downloading QuestShade {_tag} (you have {_current})");
-                    _req = Get(url);
-                    _req.SendWebRequest();
-                    _stage = 2;
+                    string json = _req.downloadHandler.text; Drop();
+                    bool newer = Read(json, BuildInfo.Full, out _tag, out _url, out _sum);
+                    Go(newer ? At.Found : At.Idle);
+                    Mod.Log.Msg(newer ? $"Updates: {_tag} is out (you have {BuildInfo.Full})" : $"Updates: up to date ({BuildInfo.Full})");
+                    if (newer) Notice = $"CameraLite {_tag} is out. To get it: BoneMenu > QuestShade-CameraLite > Update";
+                    else if (_pressed) Notice = "You have the newest CameraLite";
                     return;
                 }
-                if (_stage == 2)
-                {
-                    byte[] bytes = _req.downloadHandler.data;
-                    Done();
-                    _stage = 3;
-                    Install(bytes);
-                    StartPlugin();
-                    return;
-                }
-                if (_stage == 4)
-                {
-                    byte[] bytes = _req.downloadHandler.data;
-                    Done();
-                    _stage = 3;
-                    InstallPlugin(bytes);
-                }
+                byte[] bytes = _req.downloadHandler.data; Drop();
+                string to = Target, sum = _sum, backup = Path.Combine(Config.Root, "Backup");
+                Go(At.Saving);
+                _save = Task.Run(() => Install(bytes, sum, to, backup));
             }
-            catch (Exception e) { Mod.Log.Warning("Update check failed: " + e.Message); Done(); _stage = 3; }
+            catch (Exception e)
+            {
+                Drop(); _save = null;
+                bool asking = _at == At.Asking;
+                Go(asking ? At.Idle : At.Found);
+                Mod.Log.Warning((asking ? "Updates: couldn't look: " : "Updates: not installed, nothing was changed: ") + e.Message);
+                if (_pressed) Notice = (asking ? "Couldn't look for updates: " : "Update failed: ") + e.Message;
+            }
         }
 
-        private static string PluginPath => Path.Combine(MelonLoader.Utils.MelonEnvironment.PluginsDirectory, "QuestShadeUpdater.dll");
-        private static bool StartPlugin()
+        private static void Ask() { Go(At.Asking); Send(Api, 30); }
+        private static void Go(At at) { _at = at; try { Row?.Invoke(RowText); } catch { } }
+        private static void Send(string url, int seconds)
         {
-            if (_pluginUrl == null) return false;
-            if (File.Exists(PluginPath))
-            {
-                try
-                {
-                    var pv = AssemblyName.GetAssemblyName(PluginPath).Version; if (pv != null && pv >= new Version(1, 0, 4)) return false;
-                    if (System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(PluginPath)).Contains("(test builds)")) return false;     // a tester's own one
-                }
-                catch { }
-            }
-            Mod.Log.Msg("Updates: adding or fixing the boot-time updater (Plugins/QuestShadeUpdater.dll)");
-            _req = Get(_pluginUrl);
+            _req = UnityWebRequest.Get(url); _req.timeout = seconds;
+            _req.SetRequestHeader("User-Agent", "QuestShade-CameraLite");
             _req.SendWebRequest();
-            _stage = 4;
+        }
+        private static void Drop() { try { _req?.Dispose(); } catch { } _req = null; }
+
+        // ---------- no Unity from here on ----------
+        // 2.2.2-lite.2: first QuestShade's version it is made from, then the CameraLite release.
+        internal static bool TryVersion(string s, out Version v)
+        {
+            v = null;
+            var m = Regex.Match((s ?? "").Trim(), @"^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})-lite\.(\d{1,6})$", RegexOptions.IgnoreCase);
+            if (!m.Success) return false;
+            v = new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), int.Parse(m.Groups[4].Value));
             return true;
         }
 
-        private static void InstallPlugin(byte[] bytes)
+        internal static bool Read(string json, string have, out string tag, out string url, out string sum)
         {
+            url = sum = null;
+            using var doc = JsonDocument.Parse(json);
+            tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+            if (!TryVersion(tag, out var latest) || !TryVersion(have, out var mine)) throw new Exception($"can't compare '{tag}' with {have}");
+            if (latest <= mine) return false;
+            foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
+            {
+                if (a.GetProperty("name").GetString() != Asset) continue;
+                url = a.GetProperty("browser_download_url").GetString();
+                sum = a.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+            }
+            if (url == null || !url.StartsWith(Files, StringComparison.OrdinalIgnoreCase)) throw new Exception(tag + " has no " + Asset + " to download");
+            if (sum == null || !sum.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) throw new Exception(tag + " has no checksum");
+            return true;
+        }
+
+        // Checks everything before the running version is touched, and keeps that one in the backup folder.
+        internal static void Install(byte[] bytes, string sum, string target, string backup)
+        {
+            if (string.IsNullOrEmpty(target) || !File.Exists(target)) throw new Exception("can't find CameraLite in the Mods folder");
+            if (bytes == null || bytes.Length < 64 * 1024) throw new Exception("download too small");
+            if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(sum.Substring(7), StringComparison.OrdinalIgnoreCase)) throw new Exception("the download doesn't match GitHub's checksum");
+            string tmp = target + ".download", old = target + ".old";
             try
             {
-                if (bytes == null || bytes.Length < 4 * 1024) throw new Exception("download too small");
-                if (_pluginDigest != null && _pluginDigest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
-                    && !Convert.ToHexString(SHA256.HashData(bytes)).Equals(_pluginDigest.Substring(7), StringComparison.OrdinalIgnoreCase))
-                    throw new Exception("doesn't match GitHub's checksum");
-                Directory.CreateDirectory(Path.GetDirectoryName(PluginPath));
-                string tmp = PluginPath + ".download";
                 File.WriteAllBytes(tmp, bytes);
-                try { if (AssemblyName.GetAssemblyName(tmp).Name != "QuestShadeUpdater") throw new Exception("not the QuestShade updater"); }
-                catch { TryDelete(tmp); throw; }
-                File.Move(tmp, PluginPath, true);
-                Mod.Log.Msg("Updates: boot-time updater added, new versions now load the same launch");
+                if (AssemblyName.GetAssemblyName(tmp).Name != AsmName) throw new Exception("the download isn't QuestShade");
+                Directory.CreateDirectory(backup);
+                File.Copy(target, Path.Combine(backup, "QuestShade-previous.dll"), true);
+                try { File.Move(tmp, target, true); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    TryDelete(old);
+                    File.Move(target, old);
+                    try { File.Move(tmp, target); } catch { File.Move(old, target); throw; }
+                    TryDelete(old);
+                }
             }
-            catch (Exception e) { Mod.Log.Warning("Updates: couldn't add the boot-time updater: " + e.Message); }
-        }
-
-        private static UnityWebRequest Get(string url)
-        {
-            var r = UnityWebRequest.Get(url);
-            r.timeout = 60;
-            r.SetRequestHeader("User-Agent", "QuestShade-Updater");
-            return r;
-        }
-
-        private static void Done() { try { _req?.Dispose(); } catch { } _req = null; }
-
-        private static string ReadRelease(string json)
-        {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            _tag = root.GetProperty("tag_name").GetString() ?? "";
-            foreach (var a in root.GetProperty("assets").EnumerateArray())
-            {
-                if (a.GetProperty("name").GetString() != PluginAsset) continue;
-                var pu = a.GetProperty("browser_download_url").GetString();
-                if (pu != null && pu.StartsWith("https://github.com/" + Repo + "/releases/download/", StringComparison.OrdinalIgnoreCase))
-                { _pluginUrl = pu; _pluginDigest = a.TryGetProperty("digest", out var pd) && pd.ValueKind == JsonValueKind.String ? pd.GetString() : null; }
-            }
-            if (!TryVersion(_tag, out var latest) || !TryVersion(_current, out var current)) { Mod.Log.Msg($"Updates: can't compare '{_tag}' with {_current}"); return null; }
-            if (latest <= current) { Mod.Log.Msg($"Updates: up to date ({_current})"); return null; }
-            string url = null;
-            foreach (var a in root.GetProperty("assets").EnumerateArray())
-            {
-                if (a.GetProperty("name").GetString() != AssetName) continue;
-                url = a.GetProperty("browser_download_url").GetString();
-                _digest = a.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
-            }
-            if (url == null || !url.StartsWith("https://github.com/" + Repo + "/releases/download/", StringComparison.OrdinalIgnoreCase))
-            { Mod.Log.Msg($"Updates: {_tag} has no {AssetName} to install"); return null; }
-            return url;
-        }
-
-        private static void Install(byte[] bytes)
-        {
-            if (bytes == null || bytes.Length < 64 * 1024) throw new Exception($"download too small ({bytes?.Length ?? 0} bytes)");
-            if (_digest != null && _digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-            {
-                string got = Convert.ToHexString(SHA256.HashData(bytes));
-                if (!got.Equals(_digest.Substring(7), StringComparison.OrdinalIgnoreCase)) throw new Exception("download doesn't match GitHub's checksum");
-            }
-            string tmp = _target + ".download";
-            File.WriteAllBytes(tmp, bytes);
-            try { if (AssemblyName.GetAssemblyName(tmp).Name != "QuestShade") throw new Exception("downloaded file isn't QuestShade"); }
             catch { TryDelete(tmp); throw; }
-
-            string old = _target + ".old";
-            bool moved = false;
-            try { File.Move(tmp, _target, true); moved = true; }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-            if (!moved)
-            {
-                TryDelete(old);
-                File.Move(_target, old);
-                try { File.Move(tmp, _target); }
-                catch { File.Move(old, _target); throw; }
-            }
-            Mod.Log.Msg($"Updates: QuestShade {_tag} installed - it loads next time you start the game");
-            Notice = _back ? $"You can't go back to an older QuestShade. {_tag} is downloaded, restart the game" : $"QuestShade {_tag} downloaded - restart the game to use it";
-        }
-
-        private static bool TryVersion(string s, out Version v)
-        {
-            s = (s ?? "").Trim().TrimStart('v', 'V');
-            int cut = s.IndexOfAny(new[] { '-', '+', ' ' });
-            if (cut > 0) s = s.Substring(0, cut);
-            return Version.TryParse(s, out v);
         }
 
         private static void TryDelete(string f) { try { if (File.Exists(f)) File.Delete(f); } catch { } }
     }
 }
-#endif

@@ -18,7 +18,7 @@ namespace QuestShade
         public float ReloadInterval = 2f;
         public bool AllowUnsupportedOnQuest = false;
         public bool ShowToasts = true;
-        public bool AutoUpdate = true, CountMe = true;
+        public bool AutoUpdate = true, CountMe = true, CheckLiteUpdates = true;
         public string GameVersionMode = "auto"; // auto, old or hotfix: which BONELAB build to act for
         public string ShareServer = Sharing.DefaultServer, ShareAuthor = "", ShareClientId = "";
         public bool EmulateQuest;
@@ -234,6 +234,7 @@ namespace QuestShade
             ShowToasts = ini.Bool("General", "ShowToasts", true);
             AutoUpdate = ini.Bool("General", "AutoUpdate", true);
             CountMe = ini.Bool("General", "CountMe", true);
+            CheckLiteUpdates = ini.Bool("General", "CheckLiteUpdates", true);
             GameVersionMode = ini.Str("General", "GameVersion", "auto") ?? "auto";
             ShareServer = (ini.Str("Sharing", "Server", Sharing.DefaultServer) ?? Sharing.DefaultServer).Trim().TrimEnd('/');
             ShareAuthor = ini.Str("Sharing", "Author", "") ?? "";
@@ -688,6 +689,7 @@ namespace QuestShade
             SetKey("General", "BloomDofPreview", BloomDofPreview ? "true" : "false");
             SetKey("General", "BloomDofPhotosVideo", BloomDofCapture ? "true" : "false");
             SetKey("General", "MatchPreview", MatchPreview ? "true" : "false");
+            SetKey("General", "CheckLiteUpdates", CheckLiteUpdates ? "true" : "false");
             SetKey("General", "BloomDofEveryPreset", BloomDofAll ? "true" : "false");
             SetKey("General", "BloomStrength", BloomStrength.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
             SetKey("General", "BlurStrength", BlurStrength.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));

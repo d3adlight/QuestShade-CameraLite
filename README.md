@@ -5,7 +5,7 @@
 - **Same shaders:** the looks, presets and ReShade imports from QuestShade 2.2.2 are all here
 - **Faster camera:** it only draws while you can see its screen, runs at a lower frame rate, and backs off when the game slows down
 - **Recording is off by default:** turn it on with Camera > Allow recording + streaming. Photos always work
-- **No auto-updater:** it won't replace itself with the official version
+- **Updates only when you want them:** it tells you when a new CameraLite is out, and you press Update to get it. It never installs the official version
 
 Requires BoneLib. Remove any other QuestShade DLL and `QuestShadeUpdater.dll` before installing.
 
@@ -33,6 +33,14 @@ Recording draws the level a second time, so **heavier maps make the framerate dr
 
 If it drops too much, set Camera > Camera settings > Video fps to 30.
 
+## Updates
+
+When the game starts, CameraLite asks GitHub once if there is a new release and tells you. Nothing is downloaded until you press **Update** in BoneMenu > QuestShade-CameraLite, then restart BONELAB.
+
+- The version you had is kept in `UserData/QuestShade/Backup/QuestShade-previous.dll`. To go back, copy it over `Mods/QuestShade.dll`
+- To stop it from looking: More > Look for updates at start, or `CheckLiteUpdates = false` in `QuestShade.ini`
+- 2.2.2-lite.1 doesn't have this yet, so update from that one by hand
+
 ## Contributors
 
 - [MonkeOnYT](https://github.com/MonkeOnYT-glitch): created the original [QuestShade](https://github.com/MonkeOnYT-glitch/QuestShade)
@@ -59,7 +67,6 @@ ReShade for BONELAB on Quest, plus a camera you can grab and film with.
 
 - Remove every other QuestShade DLL from `Mods` (also copies like `QuestShade (2).dll`), and `QuestShadeUpdater.dll` from `Plugins`: it would replace CameraLite with the official version
 - Quest: copy the `Mods` folder from the zip into `/sdcard/MelonLoader/com.StressLevelZero.BONELAB/`
-- If you have used a newer official QuestShade or have a `QuestShade.ini`, set `AutoUpdate = false` in it
 - QS Extras isn't in the CameraLite zip. The official one works next to it
 
 Needs BoneLib. Everything is in BoneMenu under QuestShade-CameraLite. On the camera, tap the trigger for a photo and hold it to record (once recording is allowed).

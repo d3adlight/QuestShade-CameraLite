@@ -43,6 +43,7 @@ namespace QuestShade
             Try("Performance", () => MenuV2.Performance(root, mod, cfg));
             Try("More", () => MorePage(root, mod, cfg));
             Try("Preset list", () => RefreshPresets(cfg));
+            Try("Update", () => { var up = root.CreateFunction(Updater.RowText, Info, () => Updater.Press()); Updater.Row = s => up.ElementName = s; });
 #if !THUNDERSTORE
             if (!ExtrasLink.Installed) Try("Download QS Extras", () => { FunctionElement get = null; get = root.CreateFunction("Download QS Extras", new Color(0.72f, 0.32f, 1f), () => ExtrasGet.Start(s => { get.ElementName = s; })); });
 #endif
@@ -170,6 +171,7 @@ namespace QuestShade
             var more = root.CreatePage("More", Color.gray, 0, true);
             FilmPage(more, mod, cfg);
             ExtrasPages(more, mod, cfg);
+            more.CreateBool("Look for updates at start", Color.white, cfg.CheckLiteUpdates, v => { cfg.CheckLiteUpdates = v; cfg.SaveMenuSettings(); });
             more.CreateFunction("Join the QuestShade Discord", new Color(0.35f, 0.4f, 0.95f), () => mod.OpenDiscord());
         }
 

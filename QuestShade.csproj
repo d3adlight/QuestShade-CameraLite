@@ -14,6 +14,8 @@
     <OutputPath Condition="'$(QSBeta)' == 'true'">bin\$(QSTarget)-Beta\</OutputPath>
     <Version>2.2.2</Version>
     <Version Condition="'$(ShadowDebug)' == 'true'">2.2.2</Version>
+    <!-- The CameraLite release this is, on top of the QuestShade version above. Its tag on GitHub: v2.2.2-lite.2 -->
+    <QSLite Condition="'$(QSLite)' == ''">2</QSLite>
     <RootNamespace>QuestShade</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
@@ -95,7 +97,7 @@
   </Target>
   <!-- The version the mod says it is always comes from <Version> above (typed in twice, it once stayed at 2.0.30 for three releases). -->
   <Target Name="QSVersion" BeforeTargets="CoreCompile">
-    <WriteLinesToFile File="$(IntermediateOutputPath)QSVersion.cs" Lines="namespace QuestShade { internal static class BuildInfo { public const string Version = &quot;$(Version)&quot;%3B } }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)QSVersion.cs" Lines="namespace QuestShade { internal static class BuildInfo { public const string Version = &quot;$(Version)&quot;%3B public const string Full = &quot;$(Version)-lite.$(QSLite)&quot;%3B } }" Overwrite="true" WriteOnlyWhenDifferent="true" />
     <ItemGroup><Compile Include="$(IntermediateOutputPath)QSVersion.cs" /></ItemGroup>
   </Target>
 

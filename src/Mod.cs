@@ -4,9 +4,9 @@ using MelonLoader;
 using UnityEngine;
 
 #if QS_SHADOW_DEBUG
-[assembly: MelonInfo(typeof(QuestShade.Mod), "QuestShade-CameraLite", QuestShade.BuildInfo.Version + "-debug", "QuestShade")]
+[assembly: MelonInfo(typeof(QuestShade.Mod), "QuestShade-CameraLite", QuestShade.BuildInfo.Full + "-debug", "QuestShade")]
 #else
-[assembly: MelonInfo(typeof(QuestShade.Mod), "QuestShade-CameraLite", QuestShade.BuildInfo.Version, "QuestShade")]
+[assembly: MelonInfo(typeof(QuestShade.Mod), "QuestShade-CameraLite", QuestShade.BuildInfo.Full, "QuestShade")]
 #endif
 [assembly: MelonGame("Stress Level Zero", "BONELAB")]
 [assembly: MelonPlatformDomain(MelonPlatformDomainAttribute.CompatibleDomains.IL2CPP)]
@@ -91,14 +91,10 @@ namespace QuestShade
 
         private void StartUpdates()
         {
-#if THUNDERSTORE
-            Log.Msg("Updates: this QuestShade-CameraLite build has no auto-updater");
-#else
-            bool wentBack = Updater.WentBack(BuildVersion);
-            if (wentBack) Log.Msg($"Updates: {BuildVersion} is older than the QuestShade you had. Going back isn't possible, getting the newest");
-            if (_cfg.AutoUpdate || wentBack || Bans.Online) Updater.Begin(Info.Version);
-            else Log.Msg("Updates: auto-update is off ([General] AutoUpdate)");
-#endif
+            Updater.Busy = () => _cam.Recording;
+            string dll = null; try { dll = System.IO.Path.GetFileName(MelonAssembly?.Location); } catch { } // whatever the file is called, that one is updated
+            Updater.Target = System.IO.Path.Combine(MelonLoader.Utils.MelonEnvironment.ModsDirectory, string.IsNullOrEmpty(dll) ? "QuestShade.dll" : dll);
+            if (_cfg.CheckLiteUpdates) Updater.Begin(); else Log.Msg("Updates: not looking by itself ([General] CheckLiteUpdates)");
         }
 
         // Banned from the whole mod: nothing of QuestShade starts, except updates, the menu page that says so, and looking if the ban is over.
