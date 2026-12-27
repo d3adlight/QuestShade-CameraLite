@@ -2,14 +2,14 @@
 
 **QuestShade-CameraLite** is an unofficial, modified version of [QuestShade](https://github.com/MonkeOnYT-glitch/QuestShade) by MonkeOnYT. It has one goal: keep the shaders you know and make the in-game camera faster on Quest 3.
 
-- **Same shaders:** the looks, presets and ReShade imports from QuestShade 2.2.2 are all here
+- **Same shaders:** the looks, presets and ReShade imports from QuestShade 2.2.3 are all here
 - **Faster camera:** it only draws while you can see its screen, runs at a lower frame rate, and backs off when the game slows down
 - **Recording is off by default:** turn it on with Camera > Allow recording + streaming. Photos always work
 - **Updates only when you want them:** it tells you when a new CameraLite is out, and you press Update to get it. It never installs the official version
 
 Requires BoneLib. Remove any other QuestShade DLL and `QuestShadeUpdater.dll` before installing.
 
-All credit for the original mod goes to MonkeOnYT. Please don't report CameraLite problems to them. Based on QuestShade 2.2.2, modified in December 2026.
+All credit for the original mod goes to MonkeOnYT. Please don't report CameraLite problems to them. Based on QuestShade 2.2.3, modified in December 2026.
 
 ## Camera optimizations
 
