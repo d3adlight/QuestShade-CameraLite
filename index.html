@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuestShade-CameraLite</title>
+<meta name="description" content="An unofficial version of QuestShade for BONELAB on Quest 3. Same shaders, lighter in-game camera. Free and open source.">
+<meta property="og:title" content="QuestShade-CameraLite">
+<meta property="og:description" content="Same shaders, lighter in-game camera for BONELAB on Quest 3. Unofficial, free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://d3adlight.github.io/QuestShade-CameraLite/">
+<meta property="og:image" content="https://d3adlight.github.io/QuestShade-CameraLite/media/rig.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#35d05f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2335d05f'/%3E%3Crect x='5' y='8' width='22' height='15' rx='2' fill='%23080b09'/%3E%3Ccircle cx='23' cy='12' r='2' fill='%23ff4438'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Barlow;font-weight:400;src:url(fonts/Barlow-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:600;src:url(fonts/Barlow-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(fonts/BarlowCondensed-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(fonts/BarlowCondensed-700.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--green:#35d05f;--ink:#080b09;--steel:#121b15;--text:#e8f1ea}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--ink);color:var(--text);font:17px/1.55 Barlow,Arial,sans-serif;overflow-x:clip}
+img,video{display:block;max-width:100%}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;line-height:1.02;margin:0;text-wrap:balance}
+h1{font-size:clamp(46px,5.4vw,82px);font-weight:700}
+h2{font-size:clamp(36px,4.2vw,56px);font-weight:700}
+h3{font-size:26px;font-weight:600}
+p{margin:0;max-width:62ch}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.say :focus-visible,.green :focus-visible{outline-color:var(--ink)}
+.band{padding:clamp(48px,7vw,104px) max(5vw,20px)}
+.in{max-width:1240px;margin:auto}
+.dark{background:var(--steel);color:#f1f3ef}
+nav{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;display:flex;align-items:center;gap:26px;padding:0 max(5vw,20px);min-height:58px}
+nav a{text-decoration:none;padding:12px 0}
+nav a:hover{text-decoration:underline}
+nav .name{font:700 23px "Barlow Condensed","Arial Narrow",sans-serif;margin-right:auto}
+nav :focus-visible{outline-color:#fff}
+.hero{color:var(--ink);display:grid;grid-template-columns:5fr 7fr;background:var(--green);min-height:min(76vh,720px)}
+.hero .say{padding:clamp(36px,5vw,72px) clamp(24px,4vw,60px) clamp(36px,5vw,72px) max(5vw,20px);display:flex;flex-direction:column;justify-content:center;gap:22px;align-items:flex-start}
+.hero p{font-size:20px;line-height:1.45}
+.hero small{font-size:15px;line-height:1.45}
+.shot{position:relative;overflow:hidden}
+.shot video{width:100%;height:100%;object-fit:cover;object-position:42% 50%;position:absolute;inset:0}
+.shot button{position:absolute;right:16px;bottom:16px}
+.acts{display:flex;flex-wrap:wrap;gap:12px}
+.btn,button{font:600 17px Barlow,Arial,sans-serif;min-height:48px;padding:11px 22px;border-radius:5px;border:2px solid var(--ink);background:var(--ink);color:#fff;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.btn:hover,button:hover{background:#000}
+.btn.line{background:none;color:var(--ink)}
+.btn.line:hover{background:var(--ink);color:#fff}
+.head{display:grid;align-content:start;gap:14px;margin-bottom:34px}.head:last-child{margin-bottom:0}
+ul.plain{list-style:none;padding:0;margin:36px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px clamp(28px,5vw,72px)}
+ul.plain b{display:block;font-size:19px}
+.perf{display:grid;grid-template-columns:5fr 7fr;gap:clamp(28px,5vw,72px)}
+.bar{display:grid;gap:6px;margin-bottom:22px}
+.bar div{height:34px;background:#25332a;position:relative;border-radius:3px}
+.bar div i{position:absolute;top:0;bottom:0;background:var(--green);border-radius:3px;min-width:6px}
+.bar p{display:flex;justify-content:space-between;gap:16px;max-width:none}
+.bar b{white-space:nowrap}
+.note{font-size:15px}
+ol{padding:0;margin:0;list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px clamp(28px,5vw,72px)}
+ol li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:4px 14px}
+ol li::before{content:counter(s);font:700 46px/0.9 "Barlow Condensed","Arial Narrow",sans-serif;grid-row:span 2}
+code{font:15px Consolas,Menlo,monospace;overflow-wrap:anywhere;background:rgba(0,0,0,.1);padding:1px 5px;border-radius:3px}
+.green{background:var(--green);color:var(--ink)}
+.trail video{width:100%;aspect-ratio:16/9;border-radius:6px;background:#000}
+.cred{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;margin-top:36px}
+.cred p{margin-top:8px}
+footer{background:var(--ink);color:#dfe3de;font-size:15px}
+footer .in{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+footer.band{padding-block:34px}
+footer :focus-visible{outline-color:#fff}
+@media(max-width:860px){.hero,ul.plain,.perf,ol,.cred{grid-template-columns:minmax(0,1fr)}.shot{aspect-ratio:16/10;order:-1}.hero{min-height:0}nav{gap:18px}nav .opt{display:none}}
+@media(max-width:420px){nav .name{font-size:20px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="Main">
+  <a class="name" href="#top">QuestShade-CameraLite</a>
+  <a class="opt" href="#shaders">Shaders</a>
+  <a class="opt" href="#camera">Camera</a>
+  <a class="opt" href="#video">Video</a>
+  <a href="#install">Install</a>
+  <a href="https://github.com/d3adlight/QuestShade-CameraLite">GitHub</a>
+</nav>
+
+<main id="top">
+<section class="hero">
+  <div class="say">
+    <h1>Same shaders. Lighter camera.</h1>
+    <p>QuestShade-CameraLite is a modified version of QuestShade for BONELAB on Quest 3. The looks stay. The in-game camera does less work.</p>
+    <div class="acts">
+      <a class="btn" href="https://github.com/d3adlight/QuestShade-CameraLite/releases/latest/download/QuestShade-CameraLite.zip">Download the zip</a>
+      <a class="btn line" href="#install">How to install</a>
+    </div>
+    <small>Free and open source. Needs MelonLoader and BoneLib.<br>Unofficial. Original mod by <a href="https://github.com/MonkeOnYT-glitch/QuestShade">MonkeOnYT</a>.</small>
+  </div>
+  <div class="shot">
+    <video id="heroVid" muted loop playsinline preload="metadata" poster="media/rig.jpg" src="media/rig.mp4" aria-label="In BONELAB, a rifle fires beside the QuestShade camera while the camera's screen shows it live"></video>
+    <button id="heroBtn" type="button">Play</button>
+  </div>
+</section>
+
+<section class="band" id="shaders"><div class="in">
+  <div class="head">
+    <h2>Your looks will still be there</h2>
+    <p>All the shaders, presets and ReShade imports from QuestShade 2.2.3 are included.</p>
+  </div>
+</div></section>
+
+<section class="band dark" id="camera"><div class="in">
+    <h2>Look away and it stops drawing</h2>
+    <ul class="plain">
+      <li><b>Only works when you can see it</b>The preview is drawn only while one of its screens is in your view.</li>
+      <li><b>Gives way to the game</b>After a slow frame it skips a turn, and its frame rate drops when the game struggles.</li>
+      <li><b>Recording is off by default</b>Turn on Camera &gt; Allow recording + streaming when you want it. Photos always work.</li>
+      <li><b>Nothing was removed</b>Every camera mode and BoneMenu setting is still there.</li>
+    </ul>
+</div></section>
+
+<section class="band"><div class="in perf">
+  <div class="head">
+    <h2>Heavy maps still cost more</h2>
+    <p>Recording draws the level a second time, so busy maps drop more frames while you record. If it drops too much, set Video fps to 30 in the camera settings.</p>
+  </div>
+  <div>
+    <div class="bar"><p><span>Void G114, recording, shadows on</span><b>57–82 fps</b></p><div><i style="left:47.5%;width:20.8%"></i></div></div>
+    <div class="bar"><p><span>Much heavier map, no camera</span><b>about 70 fps</b></p><div><i style="left:57.8%;width:1%"></i></div></div>
+    <div class="bar"><p><span>Much heavier map, recording</span><b>29–44 fps</b></p><div><i style="left:24.2%;width:12.5%"></i></div></div>
+    <p class="note">Each bar runs from 0 to 120 fps. Measured on one Quest 3 at 120 Hz with 60 fps videos, before videos could ease off to 30. This isn't a comparison with the official QuestShade.</p>
+  </div>
+</div></section>
+
+<section class="band dark trail" id="video"><div class="in">
+  <div class="head"><h2>See it in 28 seconds</h2></div>
+  <video controls playsinline preload="none" poster="media/trailer.jpg" src="media/trailer.mp4" aria-label="QuestShade-CameraLite trailer"></video>
+</div></section>
+
+<section class="band green" id="install"><div class="in">
+  <div class="head"><h2>Install it on your Quest</h2><p>You need BONELAB with MelonLoader and BoneLib already working.</p></div>
+  <ol>
+    <li><h3>Remove other QuestShade files</h3><p>Delete every QuestShade DLL from <code>Mods</code>, including copies like <code>QuestShade (2).dll</code>, and <code>QuestShadeUpdater.dll</code> from <code>Plugins</code>.</p></li>
+    <li><h3>Download and unzip</h3><p>Get <a href="https://github.com/d3adlight/QuestShade-CameraLite/releases/latest/download/QuestShade-CameraLite.zip">the latest zip</a> and unzip it on your PC.</p></li>
+    <li><h3>Copy the Mods folder</h3><p>Plug in your Quest and copy <code>Mods</code> into <code>/sdcard/MelonLoader/com.StressLevelZero.BONELAB/</code></p></li>
+    <li><h3>Start BONELAB</h3><p>Open BoneMenu &gt; QuestShade-CameraLite. It tells you about new versions there, and only updates when you press Update.</p></li>
+  </ol>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Who made it</h2>
+  <div class="cred">
+    <div><h3><a href="https://github.com/MonkeOnYT-glitch/QuestShade">MonkeOnYT</a></h3><p>Made the original QuestShade, and isn't involved in this version. Please don't report CameraLite problems to them.</p></div>
+    <div><h3><a href="https://github.com/d3adlight">d3adlight</a></h3><p>Leads CameraLite, tests it on Quest 3 and publishes the releases.</p></div>
+    <div><h3>Claude (AI)</h3><p>Wrote the camera changes and this website with d3adlight.</p></div>
+  </div>
+</div></section>
+</main>
+
+<footer class="band"><div class="in">
+  <span>Unofficial fan project. Mod licensed under GPL-3.0.</span>
+  <a href="https://github.com/d3adlight/QuestShade-CameraLite">Source code</a>
+  <a href="https://github.com/d3adlight/QuestShade-CameraLite/issues">Report a problem</a>
+  <a href="https://github.com/d3adlight/QuestShade-CameraLite/releases">All releases</a>
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const play=v=>v.play().catch(()=>{});
+const hero=$('heroVid'), hb=$('heroBtn');
+hero.onplay=()=>hb.textContent='Pause'; hero.onpause=()=>hb.textContent='Play';
+hb.onclick=()=>hero.paused?play(hero):hero.pause();
+if(!calm) play(hero);
+}
+</script>
+</body>
+</html>
