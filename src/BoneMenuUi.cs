@@ -838,7 +838,7 @@ namespace QuestShade
             if (h.headFollower != null) foreach (var r in h.headFollower.GetComponentsInChildren<Renderer>(true)) if (r != null && !_noteParts.Exists(x => x.Pointer == r.Pointer)) _noteParts.Add(r);
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static void Notify(string msg, float seconds = 2f, string title = "QuestShade")
+        public static void Notify(string msg, float seconds = 2f, string title = "QuestShade-CameraLite")
         {
             try { FindNote(); } catch { }
             Notifier.Send(new Notification

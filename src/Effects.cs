@@ -135,6 +135,29 @@ namespace QuestShade
             catch (Exception e) { Mod.Log.Warning("Second grade pass failed: " + e.Message); return false; }
         }
 
+        // The camera's little screen goes through this many times a second, so it keeps its own set of pictures instead of asking Unity for
+        // about a dozen temporary ones each time (every ask also leaves garbage behind). The glow doesn't use alpha: half the memory per pixel.
+        private readonly RenderTexture[] _kept = new RenderTexture[16];
+        private static RenderTextureFormat _glowFormat; private static bool _glowAsked;
+        private RenderTexture Take(bool keep, int slot, int w, int h, bool glow)
+        {
+            if (!keep) return RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+            if (!_glowAsked) { _glowAsked = true; _glowFormat = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float) ? RenderTextureFormat.RGB111110Float : RenderTextureFormat.ARGBHalf; }
+            var rt = _kept[slot];
+            if (rt != null && (rt.width != w || rt.height != h)) { rt.Release(); UnityEngine.Object.Destroy(rt); rt = null; }
+            if (rt == null)
+                _kept[slot] = rt = new RenderTexture(w, h, 0, glow ? _glowFormat : RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
+                { name = "QuestShade_Kept" + slot, antiAliasing = 1, useMipMap = false, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            if (!rt.IsCreated()) rt.Create();
+            rt.DiscardContents();
+            return rt;
+        }
+        public void FreeKept()
+        {
+            for (int i = 0; i < _kept.Length; i++)
+                if (_kept[i] != null) { _kept[i].Release(); UnityEngine.Object.Destroy(_kept[i]); _kept[i] = null; }
+        }
+
         // quick: videos. Blurred parts are worked out at half the size, which costs a fraction and looks the same. Photos take their time.
         public void ProcessHQ(RenderTexture raw, RenderTexture dst, bool extras = true, bool light = false, bool motionBlur = false, bool quick = false)
         {
@@ -162,10 +185,10 @@ namespace QuestShade
                 {
                     float wide = _dofMaxBlur * h / 1080f * MotionScale; int hw = Math.Max(1, w / 2), hh = Math.Max(1, h / 2);
                     _post.SetVector(ID.DofPx, new Vector4(wide, _dofBokeh, light ? 12 : 22, 0));
-                    dof = RenderTexture.GetTemporary(hw, hh, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); dof.DiscardContents();
+                    dof = Take(light, 0, hw, hh, false); dof.DiscardContents();
                     Graphics.Blit(raw, dof, _post, 16);
                     _post.SetVector(ID.DofPx, new Vector4(wide * 0.5f, _dofBokeh, 0, 0));
-                    dof2 = RenderTexture.GetTemporary(hw, hh, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear); dof2.DiscardContents();
+                    dof2 = Take(light, 1, hw, hh, false); dof2.DiscardContents();
                     Graphics.Blit(dof, dof2, _post, 5);
                     _post.SetTexture(DofTexId, dof2); _post.SetFloat(DofMixId, wide);
                     glow = dof2;
@@ -173,11 +196,11 @@ namespace QuestShade
                 else if (extras && _dofStrength > 0f)
                 {
                     _post.SetVector(ID.DofPx, new Vector4(_dofMaxBlur * h / 1080f * MotionScale, _dofBokeh, light ? 20 : 0, 0));
-                    dof = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                    dof = Take(light, 0, w, h, false);
                     Graphics.Blit(raw, dof, _post, 0);
                     // The second pass smooths the first one out. The camera's screen used to skip it and came out grainy.
                     {
-                        dof2 = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                        dof2 = Take(light, 1, w, h, false);
                         Graphics.Blit(dof, dof2, _post, 5);
                         src = dof2;
                     }
@@ -186,13 +209,13 @@ namespace QuestShade
                 {
                     int bw = Math.Max(1, w / 2), bh = Math.Max(1, h / 2);
                     for (; levels < _down.Length && Math.Min(bw, bh) >= 8; levels++, bw /= 2, bh /= 2)
-                        _down[levels] = RenderTexture.GetTemporary(bw, bh, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                        _down[levels] = Take(light, 4 + levels, bw, bh, true);
                     Graphics.Blit(glow != null ? glow : src, _down[0], _post, 1);
                     for (int i = 1; i < levels; i++) Graphics.Blit(_down[i - 1], _down[i], _post, 2);
                     var low = _down[levels - 1];
                     for (int i = levels - 2; i >= 0; i--)
                     {
-                        _up[i] = RenderTexture.GetTemporary(_down[i].width, _down[i].height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                        _up[i] = Take(light, 10 + i, _down[i].width, _down[i].height, true);
                         _post.SetTexture(ID.BloomLow, low);
                         Graphics.Blit(_down[i], _up[i], _post, 3);
                         low = _up[i];
@@ -201,9 +224,9 @@ namespace QuestShade
                     if (lens && _flareVec.x > 0f && levels >= 2)
                     {
                         var fsrc = levels >= 3 ? _down[2] : _down[1];
-                        flare = RenderTexture.GetTemporary(fsrc.width, fsrc.height, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                        flare = Take(light, 2, fsrc.width, fsrc.height, true);
                         Graphics.Blit(fsrc, flare, _post, 6);
-                        flare2 = RenderTexture.GetTemporary(Math.Max(1, flare.width / 2), Math.Max(1, flare.height / 2), 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+                        flare2 = Take(light, 3, Math.Max(1, flare.width / 2), Math.Max(1, flare.height / 2), true);
                         Graphics.Blit(flare, flare2, _post, 2);
                         _post.SetTexture(ID.FlareTex, flare2);
                     }
@@ -244,15 +267,15 @@ namespace QuestShade
             catch (Exception e) { Mod.Log.Error("Bloom/DOF pass failed: " + e.Message); Graphics.Blit(raw, dst); }
             finally
             {
-                if (dof != null) RenderTexture.ReleaseTemporary(dof);
-                if (dof2 != null) RenderTexture.ReleaseTemporary(dof2);
-                if (flare != null) RenderTexture.ReleaseTemporary(flare);
-                if (flare2 != null) RenderTexture.ReleaseTemporary(flare2);
+                if (!light && dof != null) RenderTexture.ReleaseTemporary(dof);
+                if (!light && dof2 != null) RenderTexture.ReleaseTemporary(dof2);
+                if (!light && flare != null) RenderTexture.ReleaseTemporary(flare);
+                if (!light && flare2 != null) RenderTexture.ReleaseTemporary(flare2);
                 if (god != null) RenderTexture.ReleaseTemporary(god);
                 for (int i = 0; i < _down.Length; i++)
                 {
-                    if (_down[i] != null) { RenderTexture.ReleaseTemporary(_down[i]); _down[i] = null; }
-                    if (_up[i] != null) { RenderTexture.ReleaseTemporary(_up[i]); _up[i] = null; }
+                    if (_down[i] != null) { if (!light) RenderTexture.ReleaseTemporary(_down[i]); _down[i] = null; }
+                    if (_up[i] != null) { if (!light) RenderTexture.ReleaseTemporary(_up[i]); _up[i] = null; }
                 }
             }
         }

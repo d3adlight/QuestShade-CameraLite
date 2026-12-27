@@ -30,7 +30,7 @@ namespace QuestShade
         public static void Build(Mod mod, Config cfg)
         {
             _mod = mod; _cfgM = cfg;
-            var root = _root = Page.Root.CreatePage("QuestShade", Accent, 0, true);
+            var root = _root = Page.Root.CreatePage("QuestShade-CameraLite", Accent, 0, true);
             root.CreateFunction("Open / close camera", Color.green, () => mod.ToggleCamera());
             // A problem in one page must never cost you the rest of the menu (or the camera hookups that come after it).
             void Try(string what, Action build) { try { build(); } catch (Exception e) { Mod.Log.Warning($"Menu page '{what}' failed: {e}"); } }
@@ -53,7 +53,7 @@ namespace QuestShade
         // For somebody who is banned from the whole mod: the menu only says so.
         public static void BuildBanned()
         {
-            var p = Page.Root.CreatePage("QuestShade", Accent, 0, true);
+            var p = Page.Root.CreatePage("QuestShade-CameraLite", Accent, 0, true);
             p.CreateFunction(Bans.Short, LiveRed, () => { });
             if (Bans.Why.Length > 0) p.CreateFunction("Reason: " + Bans.Why, Color.white, () => { });
             p.CreateFunction("Think it's a mistake? Ask on our Discord", Color.gray, () => { });
@@ -69,6 +69,7 @@ namespace QuestShade
             var cam = root.CreatePage("Camera", Color.white, 0, true);
             cam.CreateFunction("Take photo", Color.cyan, () => mod.TakePhoto());
             cam.CreateFunction("Record / stop", Color.red, () => mod.ToggleRecording());
+            cam.CreateBool("Allow recording + streaming (costs fps)", Color.white, cfg.AllowRecording, v => mod.SetAllowRecording(v));
             cam.CreateFunction("Put in left hand", Color.white, () => mod.CameraToHand(1));
             cam.CreateFunction("Put in right hand", Color.white, () => mod.CameraToHand(2));
 
@@ -102,7 +103,7 @@ namespace QuestShade
             set.CreateFloat("Gunshots shake the camera (0 = off)", Color.white, cfg.GunShake, 0.25f, 0f, 2f, v => { cfg.GunShake = v; Save(); });
             set.CreateFloat("Fisheye", Color.white, cfg.Fisheye, 0.1f, 0f, 1f, v => { cfg.Fisheye = v; Save(); });
             set.CreateBool("Camera light", Warm, cfg.CamLight, v => { cfg.CamLight = v; Save(); });
-            Help(set, "How to use the camera", "Squeeze grip on a handle to grab it. Tap trigger for a photo, hold trigger to record. Let go and it floats. Everything saves to your Quest gallery.");
+            Help(set, "How to use the camera", "Squeeze grip on a handle to grab it. Tap trigger for a photo, hold trigger to record (if recording is allowed). Let go and it floats. Everything saves to your Quest gallery.");
         }
 
         // ---------- Livestream ----------

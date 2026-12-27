@@ -67,7 +67,7 @@ namespace QuestShade
             int At(char ch) => ch < ' ' || ch > '~' ? '?' - ' ' : ch - ' ';
             foreach (char ch in s) wide += w[At(ch)] * k + gap;
             if (align == 0) x -= wide / 2f; else if (align > 0) x -= wide;
-            var v = new float[48];
+            var v = _letterBuf; Array.Clear(v, 0, v.Length);
             for (int i = 0; i < s.Length; i++) { int g = At(s[i]); v[i] = g; v[24 + i] = x + w[g] * k / 2f; x += w[g] * k + gap; }
             Matrix4x4 M(int from) { var m = new Matrix4x4(); for (int e = 0; e < 16; e++) m[e >> 2, e & 3] = v[from + e]; return m; }
             Fx.HudText(letters, _hudRT, M(0), M(16), M(32), new Vector4(_hudRT.width / dense, _hudRT.height / dense, y, size / 64f),

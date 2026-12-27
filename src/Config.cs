@@ -66,7 +66,7 @@ namespace QuestShade
         public bool Haptics = true, Keyboard = true;
         public float HoldTime = 0.6f, DoubleTapTime = 0.35f;
 
-        public int PreviewWidth = 512, PreviewHeight = 288, PreviewFps = 24;
+        public int PreviewWidth = 512, PreviewHeight = 288, PreviewFps = 20;
         public int PhotoWidth = 1920, PhotoHeight = 1080, PhotoMsaa = 2;
         public float Fov = 60f, FarClip = 0f, Smoothing = 0.12f, ScreenSize = 0.16f;
         public bool PreviewShadows = false, PhotoShadows = true, CameraPostProcessing = true;
@@ -84,6 +84,7 @@ namespace QuestShade
         public bool PreviewEnabled = true;
         public int RecordWidth = 1920, RecordHeight = 1080, RecordFps = 60, RecordBitrateKbps = 35000;
         public float RecordSupersample = 1.5f;
+        public bool AllowRecording; // videos and livestreams: off unless you switch it on, the camera then only costs its own screen
         public bool RecordGameAudio = true, RecordMic = true;
         public float GameVolume = 1f, MicVolume = 1f;
         internal bool _audioMigrated, _micMigrated, _blurMigrated, _filmMigrated, _lightMigrated, _fpsMigrated;
@@ -321,9 +322,9 @@ namespace QuestShade
             HoldTime = Mathf.Clamp(ini.Float("Controls", "HoldTime", 0.6f), 0.2f, 3f);
             DoubleTapTime = Mathf.Clamp(ini.Float("Controls", "DoubleTapTime", 0.35f), 0.15f, 1f);
 
-            PreviewWidth = Mathf.Clamp(ini.Int("Camera", "PreviewWidth", 512), 64, 2048);
-            PreviewHeight = Mathf.Clamp(ini.Int("Camera", "PreviewHeight", 288), 64, 2048);
-            PreviewFps = Mathf.Clamp(ini.Int("Camera", "PreviewFps", 24), 1, 120);
+            PreviewWidth = Mathf.Clamp(ini.Int("Camera", "PreviewWidth", 512), 64, 1280);
+            PreviewHeight = Mathf.Clamp(ini.Int("Camera", "PreviewHeight", 288), 64, 720);
+            PreviewFps = Mathf.Clamp(ini.Int("Camera", "PreviewFps", 20), 1, 120);
             PhotoWidth = Mathf.Clamp(ini.Int("Camera", "PhotoWidth", 1920), 128, 4096);
             PhotoHeight = Mathf.Clamp(ini.Int("Camera", "PhotoHeight", 1080), 128, 4096);
             PhotoMsaa = ini.Int("Camera", "PhotoMSAA", 2) switch { >= 8 => 8, >= 4 => 4, >= 2 => 2, _ => 1 };
@@ -367,6 +368,7 @@ namespace QuestShade
             _wantKbps = int.TryParse(br, out int kb) ? Mathf.Clamp(kb, 1000, 60000) : 0;
             _wantSS = Mathf.Clamp(ini.Float("Camera", "RecordSupersample", 1f), 1f, 2f);
             VideoSize(ini.Str("Camera", "RecordQuality", "ultra"));
+            AllowRecording = ini.Bool("Camera", "AllowRecording", false);
             RecordGameAudio = ini.Bool("Camera", "RecordGameAudio", true);
             if (!ini.HasKey("Camera", "AudioDefaultOn")) { RecordGameAudio = true; _audioMigrated = true; }
             RecordMic = ini.Bool("Camera", "RecordMic", true);
@@ -728,6 +730,7 @@ namespace QuestShade
             SetKey("Camera", "ThirdPersonSide", F(ThirdPersonSide));
             SetKey("Camera", "HoverPreview", HoverPreview ? "true" : "false");
             SetKey("Camera", "ControlsLabel", CameraLabel ? "true" : "false");
+            SetKey("Camera", "AllowRecording", AllowRecording ? "true" : "false");
             SetKey("Camera", "RecordGameAudio", RecordGameAudio ? "true" : "false");
             SetKey("Camera", "AudioDefaultOn", "true");
             SetKey("Camera", "RecordMic", RecordMic ? "true" : "false");

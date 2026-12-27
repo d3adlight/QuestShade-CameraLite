@@ -4,9 +4,9 @@ using MelonLoader;
 using UnityEngine;
 
 #if QS_SHADOW_DEBUG
-[assembly: MelonInfo(typeof(QuestShade.Mod), "QuestShade", QuestShade.BuildInfo.Version + "-debug", "QuestShade")]
+[assembly: MelonInfo(typeof(QuestShade.Mod), "QuestShade-CameraLite", QuestShade.BuildInfo.Version + "-debug", "QuestShade")]
 #else
-[assembly: MelonInfo(typeof(QuestShade.Mod), "QuestShade", QuestShade.BuildInfo.Version, "QuestShade")]
+[assembly: MelonInfo(typeof(QuestShade.Mod), "QuestShade-CameraLite", QuestShade.BuildInfo.Version, "QuestShade")]
 #endif
 [assembly: MelonGame("Stress Level Zero", "BONELAB")]
 [assembly: MelonPlatformDomain(MelonPlatformDomainAttribute.CompatibleDomains.IL2CPP)]
@@ -92,7 +92,7 @@ namespace QuestShade
         private void StartUpdates()
         {
 #if THUNDERSTORE
-            Log.Msg("Updates: Thunderstore build, your mod manager keeps QuestShade up to date");
+            Log.Msg("Updates: this QuestShade-CameraLite build has no auto-updater");
 #else
             bool wentBack = Updater.WentBack(BuildVersion);
             if (wentBack) Log.Msg($"Updates: {BuildVersion} is older than the QuestShade you had. Going back isn't possible, getting the newest");
@@ -594,7 +594,7 @@ namespace QuestShade
                 return;
             }
             _cam.Toggle(_cfg, _fx.BoundCamera);
-            if (_cam.Open && _cfg.RecordMic) AudioCapture.AskMicPermission();
+            if (_cam.Open && _cfg.AllowRecording && _cfg.RecordMic) AudioCapture.AskMicPermission();
             Notify(_cam.Open ? $"Camera: {Pretty(_cam.Mode)}" : "Camera closed", 1f);
         }
 
@@ -699,6 +699,7 @@ namespace QuestShade
 
         internal void ToggleStreaming()
         {
+            if (!Streaming && !_cfg.AllowRecording) { Notify(PhotoCamera.RecordingOff, 4f); return; }
             if (!Streaming && string.IsNullOrWhiteSpace(_cfg.StreamKey)) { StreamSetup.Start(true); return; }
             if (_parked != null) { EndParked(null); _ctl.Buzz(_cfg, false, 0.6f, 0.1f); Notify("Stream ended", 2f); return; }
             if (Streaming)
@@ -890,6 +891,7 @@ namespace QuestShade
             float len = TimelineLink.Length;
             if (len <= 0f) { Notify("Record something with the Timeline mod first", 2.5f); return; }
             if (_tlRender) { FinishRender(false); return; }
+            if (!_cfg.AllowRecording) { Notify(PhotoCamera.RecordingOff, 4f); return; } // it would play the clip and save nothing
             if (!_cam.Open) _cam.Toggle(_cfg, _fx.BoundCamera);
             TimelineLink.Scrub(0.01f);
             _tlT = 0.01f; _tlManual = true; _tlRender = true; _tlRenderRec = false;
@@ -981,7 +983,7 @@ namespace QuestShade
                 _tlOpened = !_cam.Open;
                 if (!_cam.Open) _cam.Toggle(_cfg, _fx.BoundCamera);
                 _cam.FollowCamera = TimelineLink.PlaybackCamera();
-                if (_cfg.TimelineAutoRecord && !_cam.Recording && !Streaming) { ToggleRecording(); _tlRec = _cam.Recording; }
+                if (_cfg.TimelineAutoRecord && _cfg.AllowRecording && !_cam.Recording && !Streaming) { ToggleRecording(); _tlRec = _cam.Recording; }
                 Log.Msg($"Timeline support: playback started, {(_cam.FollowCamera != null ? "following Timeline's camera" : "no Timeline camera found")}{(_tlRec ? ", recording" : "")}");
                 Notify(_tlRec ? "Timeline playing: QuestShade is filming it" : "Timeline playing", 1.8f);
             }
@@ -1013,6 +1015,16 @@ namespace QuestShade
             }
         }
 
+        // The switch for everything that encodes video. Off: only the camera's own screen costs anything.
+        internal void SetAllowRecording(bool on)
+        {
+            if (!on && (_cam.Recording || Streaming)) ToggleRecording(); // saves the clip / ends the stream first
+            if (!on) _recResumeAt = -1f;
+            _cfg.AllowRecording = on; _cfg.SaveMenuSettings();
+            if (on && _cfg.RecordMic) AudioCapture.AskMicPermission();
+            Notify(on ? "Videos and streams are on. They cost fps while they run" : "Videos and streams are off", 2.5f);
+        }
+
         internal void ToggleRecording()
         {
             if (Streaming) { ToggleStreaming(); return; } // the same trigger hold that stops a recording ends the stream
@@ -1023,6 +1035,7 @@ namespace QuestShade
                 Notify(file != null ? "Saving video..." : "Recording stopped (save failed, see log)", 2f);
                 return;
             }
+            if (!_cfg.AllowRecording) { Notify(PhotoCamera.RecordingOff, 4f); return; }
             Log.Msg("Recording requested");
             if (!_cam.Open) _cam.Toggle(_cfg, _fx.BoundCamera);
             if (_cam.StartRecording(_cfg, out var err))
@@ -1062,7 +1075,7 @@ namespace QuestShade
             if (hand != 0 && _lastHand == 0 && !_hintShown)
             {
                 _hintShown = true;
-                Notify("Camera: TAP trigger = photo, HOLD trigger = start / stop recording", 4f);
+                Notify(_cfg.AllowRecording ? "Camera: TAP trigger = photo, HOLD trigger = start / stop recording" : "Camera: trigger = photo", 4f);
             }
             _lastHand = hand;
             if (hand == 0)
@@ -1074,6 +1087,7 @@ namespace QuestShade
             bool down = _ctl.Trigger(hand == 1);
             if (down && !_trigWas) { _trigStart = now; _lastBar = 0; }
             float held = now - _trigStart;
+            if (!_cfg.AllowRecording && !_cam.Recording && !Streaming) held = 0f; // no videos: however long you hold, it's a photo
             if (down && !_trigFired && held >= 0.15f)
             {
                 int n = Mathf.Clamp((int)((held - 0.15f) / (HoldToRecord - 0.15f) * 8f), 0, 8);
@@ -1353,7 +1367,7 @@ namespace QuestShade
 
         private void HandleInput()
         {
-            _cam.MicOn = _cfg.RecordMic;
+            _cam.MicOn = _cfg.RecordMic; _cam.CanRecord = _cfg.AllowRecording;
             _cam.ControlsHint = _cfg.ControllerShortcuts ? "Menu: QuestShade > Camera  (mode, flip, timer, vertical)" : "Trigger is off: take photos from QuestShade > Camera > Shoot";
             if (_handWanted != 0) TickCameraToHand(Time.unscaledTime);
             if (_cfg.QuickRecord && BetaOn && _ctl.Fired(_cfg.Record)) { if (_cam.Blocked && !_cam.Open) ToggleCamera(); else ToggleRecording(); }

@@ -19,6 +19,7 @@ namespace QuestShade
         public bool StartStreaming(Config cfg, out string error, RtmpClient reuse = null)
         {
             error = null;
+            if (!cfg.AllowRecording) { error = RecordingOff; return false; }
             if (Recording) { error = Streaming ? null : "Stop recording first"; return Streaming; }
             if (reuse == null && string.IsNullOrWhiteSpace(cfg.StreamKey)) { error = "Set up your stream first: Livestream > Patch here"; return false; }
             if (reuse != null) { reuse.Resume(); _rec.Stream = reuse; }
@@ -46,10 +47,12 @@ namespace QuestShade
 
         public bool StartRecording(Config cfg, out string error) => StartRecording(cfg, out error, false);
 
+        internal const string RecordingOff = "Videos and streams are off to save fps. Switch them on in QuestShade > Camera > Allow recording";
         private int _recFps = 30;
         private bool StartRecording(Config cfg, out string error, bool stream)
         {
             error = null;
+            if (!cfg.AllowRecording) { error = RecordingOff; return false; }
             if (!Open) { error = "Open the camera first"; return false; }
             if (Recording) return true;
             if (PhotoBusy) { error = "Wait for the photo to finish"; return false; }
@@ -144,7 +147,7 @@ namespace QuestShade
         }
 
         private AsyncGPUReadbackRequest _photoReq;
-        private bool _photoReading;
+        private bool _photoReading; private byte[] _photoBuf;
         private int _photoW, _photoH;
         private string _photoReqTag;
         public bool PhotoBusy => _captureWait >= 0 || _photoReading;
@@ -193,7 +196,7 @@ namespace QuestShade
                 if (_photoReq.hasError) { Mod.Log.Error("Photo: GPU readback failed"); return; }
                 int n = _photoW * _photoH * 4;
                 if (_photoReq.layerDataSize < n) { Mod.Log.Error($"Photo: readback too small ({_photoReq.layerDataSize} < {n})"); return; }
-                var rgba = new byte[n];
+                if (_photoBuf == null || _photoBuf.Length != n) _photoBuf = new byte[n]; var rgba = _photoBuf; // free again: no new photo starts while one is being saved
                 Marshal.Copy(_photoReq.GetDataRaw(0), rgba, 0, n);
                 Mod.Log.Msg("Photo: encoding PNG"); var scene = SceneData.PhotoTake();
                 if (_photoVertical) { rgba = TurnLeft(rgba, _photoW, _photoH); PhotoSaver.SaveAsync(rgba, _photoH, _photoW, _photoReqTag, scene); }

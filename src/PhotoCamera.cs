@@ -35,6 +35,7 @@ namespace QuestShade
             _previewHQ = false; _previewRendered = false;
             EndHQ();
             Free(ref _rawPreviewRT);
+            Fx?.FreeKept();
         }
 
         private RenderTexture MakeRaw(int w, int h, string name)
@@ -143,13 +144,14 @@ namespace QuestShade
         private string _labelText;
         public string ControlsHint;
         public bool MicOn;
+        public bool CanRecord; // set by Mod: videos are allowed
         public string LabelExtra;
 
         public void SetLabel(bool on) { _labelWanted = on; ApplyHidden(); }
 
         private void BuildLabel(Config cfg)
         {
-            _labelKey = (-2, -1, -1, false, null, null, 0); // a new label needs its text set again
+            _labelKey = (-2, -1, -1, -1, null, null, 0); // a new label needs its text set again
             _labelWanted = cfg.CameraLabel;
             try
             {
@@ -202,7 +204,7 @@ namespace QuestShade
             Fx.SetCaptureFocus(_focus);
         }
 
-        private (int, int, int, bool, string, string, int) _labelKey = (-2, -1, -1, false, null, null, 0);
+        private (int, int, int, int, string, string, int) _labelKey = (-2, -1, -1, -1, null, null, 0);
         private void UpdateLabel()
         {
             // While you zoom by hand (and a moment after) it shows how far, live. Also with the label switched off.
@@ -211,7 +213,7 @@ namespace QuestShade
             if (_labelTmp == null || !(_labelWanted || zoom) || Hidden) return;
             int hand = HoldingHand, times = zoom ? Mathf.RoundToInt(_zoomTimes * 10f) : 0;
             // Only rebuild the text when something it shows changed (it used to build ~6 strings every frame).
-            var key = (Recording ? (int)RecordSeconds : -1, hand, (int)Mode, MicOn, LabelExtra, ControlsHint, times);
+            var key = (Recording ? (int)RecordSeconds : -1, hand, (int)Mode, !CanRecord ? 0 : MicOn ? 2 : 1, LabelExtra, ControlsHint, times);
             if (key.Equals(_labelKey)) return;
             _labelKey = key;
             string line1, line2;
@@ -223,14 +225,14 @@ namespace QuestShade
             }
             else if (hand != 0)
             {
-                line1 = "TRIGGER:  tap = <color=#ffa030>PHOTO</color>   hold = <color=#ff5050>RECORD</color>";
+                line1 = "TRIGGER:  tap = <color=#ffa030>PHOTO</color>" + (CanRecord ? "   hold = <color=#ff5050>RECORD</color>" : "");
                 line2 = (Mode == CamMode.Selfie ? "facing you (selfie)" : Mode == CamMode.Hand ? "facing forward" : ModeName(Mode))
-                        + (MicOn ? "   <color=#80ff80>mic on</color>" : "   <color=#999999>mic off</color>");
+                        + (!CanRecord ? "" : MicOn ? "   <color=#80ff80>mic on</color>" : "   <color=#999999>mic off</color>");
             }
             else
             {
                 line1 = "GRAB A HANDLE";
-                line2 = "then TRIGGER: tap = photo, hold = record";
+                line2 = CanRecord ? "then TRIGGER: tap = photo, hold = record" : "then TRIGGER = photo";
             }
             if (!string.IsNullOrEmpty(LabelExtra)) line1 = LabelExtra;
             string text = line1 + "\n<size=75%>" + line2 + "</size>";
@@ -808,7 +810,7 @@ namespace QuestShade
                     BeginHQ(Fx.WantsDepth);
                     _cam.targetTexture = _rawPreviewRT;
                 }
-                else { EndHQ(); _cam.targetTexture = _previewRT; Free(ref _rawPreviewRT); }
+                else { EndHQ(); _cam.targetTexture = _previewRT; Free(ref _rawPreviewRT); Fx?.FreeKept(); }
                 _previewRendered = false;
             }
             if (_previewHQ && _previewRendered) { CamDiag.Step("preview bloom/dof"); Fx.ProcessHQ(_rawPreviewRT, _previewRT, true, light: true); DrawStamp(_previewRT); _previewRendered = false; CamDiag.Step("preview bloom/dof done"); }
@@ -816,7 +818,8 @@ namespace QuestShade
             _accum += dt;
             int pfps = Perf.PreviewFps(cfg.PreviewFps, HoldingHand != 0);
             float step = pfps > 0 ? 1f / pfps : float.MaxValue;
-            bool render = _accum >= step && !Hidden && cfg.PreviewEnabled && (_hoverWanted || _wristShown || ScreenInView(head));
+            // Not right after a slow frame (it waits one turn at most), and only while you can see one of the screens.
+            bool render = _accum >= step && !Hidden && cfg.PreviewEnabled && !(Perf.Late(dt) && _accum < step * 2f) && ScreenInView(head);
             if (render) SetFar(Mathf.Min(_fullFar, PreviewFar));
             if (render) { _accum = Mathf.Min(_accum - step, step); _previewRendered = _previewHQ; }
             if (_cam.enabled != render) _cam.enabled = render;

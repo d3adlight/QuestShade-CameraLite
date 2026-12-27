@@ -13,6 +13,7 @@ namespace QuestShade
         private int _overlayLayer = -2;
         private float _stampNext;
         private string _stampText;
+        private static readonly float[] _letterBuf = new float[48]; // used again for every line, here and in HudLine
         private Matrix4x4 _stA, _stB, _stC;
 
         internal int OverlayMask => _overlayLayer >= 0 ? 1 << _overlayLayer : 0;
@@ -46,7 +47,7 @@ namespace QuestShade
             string t = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + (Mode == CamMode.PoliceCam ? "\nQS BODY CAM X1" : "");
             if (t == _stampText) return;
             _stampText = t;
-            var v = new float[48];
+            var v = _letterBuf; Array.Clear(v, 0, v.Length);
             var lines = t.Split('\n');
             for (int l = 0; l < lines.Length && l < 2; l++)
                 for (int i = 0; i < lines[l].Length; i++)
