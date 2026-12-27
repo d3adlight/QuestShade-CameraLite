@@ -49,6 +49,15 @@ When the game starts, CameraLite asks GitHub once if there is a new release and 
 
 CameraLite is unofficial. MonkeOnYT is credited for the original mod and isn't involved in this version.
 
+## A note to MonkeOnYT
+
+Hey! Thanks for making QuestShade, it's an awesome mod. CameraLite keeps your shaders and makes the in-game camera lighter on Quest 3. It was made with help from Claude (AI), and it's under the same GPL-3.0 license with the full source here.
+
+- It still uses your online services: the player count, shared presets, the ban list and DLSS 5. If you don't want that, say so and they'll be taken out
+- If you'd rather it didn't have QuestShade in its name, that can change too
+- You're welcome to use any of the camera changes in QuestShade
+
+\- d3adlight
 ## About QuestShade
 
 ReShade for BONELAB on Quest, plus a camera you can grab and film with.
